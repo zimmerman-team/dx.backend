@@ -1,0 +1,69 @@
+# Known high and critical vulnerabilities that the Security check
+# (.github/workflows/security.yaml) and `make audit` let through, so that they
+# fail only on new ones. Each entry covers one advisory in the exact package
+# versions listed, and stops applying on its expiry date. By then, upgrade the
+# package and delete the entry, or, if it can't be upgraded yet, say why in
+# its statement and give it a new date.
+# Format: https://trivy.dev/latest/docs/configuration/filtering/#trivyignoreyaml
+
+vulnerabilities:
+  - id: CVE-2026-41066
+    purls:
+      - "pkg:pypi/lxml@4.9.3"
+    statement: "High: lxml 4.9.3, fixed in 6.1.0. In the lock file on 2026-12-16; waiting for the upgrade."
+    expired_at: 2027-03-16
+  - id: CVE-2026-106435
+    purls:
+      - "pkg:pypi/pymongo@4.15.4"
+    statement: "High: pymongo 4.15.4, fixed in 4.18.3. In the lock file on 2026-12-16; waiting for the upgrade."
+    expired_at: 2027-03-16
+  - id: CVE-2026-96748
+    purls:
+      - "pkg:pypi/pymongo@4.15.4"
+    statement: "High: pymongo 4.15.4, fixed in 4.18.2. In the lock file on 2026-12-16; waiting for the upgrade."
+    expired_at: 2027-03-16
+  - id: CVE-2026-96749
+    purls:
+      - "pkg:pypi/pymongo@4.15.4"
+    statement: "High: pymongo 4.15.4, fixed in 4.18.2. In the lock file on 2026-12-16; waiting for the upgrade."
+    expired_at: 2027-03-16
+  - id: CVE-2024-6345
+    purls:
+      - "pkg:pypi/setuptools@69.5.1"
+    statement: "High: setuptools 69.5.1, fixed in 70.0.0. In the lock file on 2026-12-16; waiting for the upgrade."
+    expired_at: 2027-03-16
+  - id: CVE-2025-47273
+    purls:
+      - "pkg:pypi/setuptools@69.5.1"
+    statement: "High: setuptools 69.5.1, fixed in 78.1.1. In the lock file on 2026-12-16; waiting for the upgrade."
+    expired_at: 2027-03-16
+  - id: CVE-2025-66418
+    purls:
+      - "pkg:pypi/urllib3@1.26.20"
+    statement: "High: urllib3 1.26.20, fixed in 2.6.0. In the lock file on 2026-12-16; waiting for the upgrade."
+    expired_at: 2027-03-16
+  - id: CVE-2025-66471
+    purls:
+      - "pkg:pypi/urllib3@1.26.20"
+    statement: "High: urllib3 1.26.20, fixed in 2.6.0. In the lock file on 2026-12-16; waiting for the upgrade."
+    expired_at: 2027-03-16
+  - id: CVE-2026-21441
+    purls:
+      - "pkg:pypi/urllib3@1.26.20"
+    statement: "High: urllib3 1.26.20, fixed in 2.6.3. In the lock file on 2026-12-16; waiting for the upgrade."
+    expired_at: 2027-03-16
+  - id: CVE-2026-44431
+    purls:
+      - "pkg:pypi/urllib3@1.26.20"
+    statement: "High: urllib3 1.26.20, fixed in 2.7.0. In the lock file on 2026-12-16; waiting for the upgrade."
+    expired_at: 2027-03-16
+  - id: CVE-2026-97687
+    purls:
+      - "pkg:pypi/urllib3@1.26.20"
+    statement: "High: urllib3 1.26.20, fixed in 2.8.0. In the lock file on 2026-12-16; waiting for the upgrade."
+    expired_at: 2027-03-16
+  - id: CVE-2026-97689
+    purls:
+      - "pkg:pypi/urllib3@1.26.20"
+    statement: "High: urllib3 1.26.20, fixed in 2.8.0. In the lock file on 2026-12-16; waiting for the upgrade."
+    expired_at: 2027-03-16

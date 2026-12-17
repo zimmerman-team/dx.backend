@@ -1,6 +1,7 @@
 # Imports
 import logging
 import os
+import sys
 
 from dotenv import load_dotenv
 from flask import Flask, request
@@ -41,6 +42,13 @@ class DXRBCoreDatasetPreprocessor(RBCoreDatasetPreprocessor):
 load_dotenv()
 # - Setup and confirm the logger
 configure_logger()
+# -- rb-core logs to logging/backend.log only. Log to stdout as well: Docker keeps it, and
+#    that's where the central log agent collects it. LOG_LEVEL sets how much (default INFO).
+stdout_level = os.getenv("LOG_LEVEL", "INFO").upper()
+stdout_handler = logging.StreamHandler(sys.stdout)
+stdout_handler.setLevel(stdout_level if stdout_level in logging.getLevelNamesMapping() else "INFO")
+stdout_handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] [%(module)s:%(lineno)d]: %(message)s"))
+logging.getLogger().addHandler(stdout_handler)
 logger = logging.getLogger(__name__)
 # - Create a RBCoreDataManagement instance
 data_manager = RBCoreDataManagement(location=os.getenv("DATA_EXPLORER_SSR"))
@@ -119,7 +127,7 @@ def process_dataset(ds_name):
         code = 200 if remove_res == "Success" else 500
         res = json_return(code, remove_res)
     except Exception as e:
-        logging.error(f"Error in route: /upload-file/<string:ds_name> - {str(e)}")
+        logging.exception(f"Error in route: /upload-file/<string:ds_name> - {str(e)}")
         res = json_return(
             500,
             "Sorry, something went wrong in our dataset processing. Contact the admin for more information.",
@@ -133,13 +141,13 @@ def duplicate_dataset(ds_name, new_ds_name):
         f"route: /duplicate-dataset/<string:ds_name>/<string:new_ds_name> - Duplicating dataset {ds_name} to {new_ds_name}"  # NOQA: E501
     )
     try:
-        if ds_name.startswith("dx") or ds_name.startswith("ds"):
+        if ds_name.startswith(("dx", "ds")):
             ds_name = ds_name[2:]
-        if new_ds_name.startswith("dx") or new_ds_name.startswith("ds"):
+        if new_ds_name.startswith(("dx", "ds")):
             new_ds_name = new_ds_name[2:]
         res = data_manager.duplicate_parsed_files(ds_name, new_ds_name)
     except Exception as e:
-        logging.error(f"Error in route: /duplicate-dataset/<string:ds_name>/<string:new_ds_name> - {str(e)}")
+        logging.exception(f"Error in route: /duplicate-dataset/<string:ds_name>/<string:new_ds_name> - {str(e)}")
         res = "Sorry, something went wrong in our dataset duplication. Contact the admin for more information."
     code = 200 if res == "Success" else 500
     return json_return(code, res)
@@ -174,7 +182,7 @@ def duplicate_datasets():
         if len(errors) > 0:
             res = f"Sorry, something went wrong in our dataset duplication for {len(errors)} dataset(s). Contact the admin for more information."  # noqa: E501
     except Exception as e:
-        logging.error(f"Error in route: /duplicate-datasets - {str(e)}")
+        logging.exception(f"Error in route: /duplicate-datasets - {str(e)}")
         res = "Sorry, something went wrong in our dataset duplication. Contact the admin for more information."
     code = 200 if res == "Success" else 500
     return json_return(code, res)
@@ -195,7 +203,7 @@ def dataset_size():
     try:
         res = data_manager.get_dataset_size(dataset_ids=data)
     except Exception as e:
-        logging.error(f"Error in route: /dataset-size - {str(e)}")
+        logging.exception(f"Error in route: /dataset-size - {str(e)}")
         res = "Sorry, something went wrong in our dataset size computation. Contact the admin for more information."
     code = 200 if not isinstance(res, str) else 500
     return json_return(code, res)
@@ -212,7 +220,7 @@ def process_dataset_sqlite(ds_name, table):
         remove_files([ds_name])
         res = "Success"
     except Exception as e:
-        logging.error(f"Error in route: /upload-file/<string:ds_name>/<string:table> - {str(e)}")
+        logging.exception(f"Error in route: /upload-file/<string:ds_name>/<string:table> - {str(e)}")
         res = "Sorry, something went wrong in our sqlite dataset processing. Contact the admin for more information."
     code = 200 if res == "Success" else 500
     return json_return(code, res)
@@ -238,7 +246,7 @@ def process_dataset_sql(ds_name, username, password, host, port, database, table
         }
         res = dataset_preprocessor.preprocess_data(ds_name, create_ds=True, db=db)
     except Exception as e:
-        logging.error(f"Error in route: /upload-file/<string:ds_name>/<string:table> - {str(e)}")
+        logging.exception(f"Error in route: /upload-file/<string:ds_name>/<string:table> - {str(e)}")
         res = "Sorry, something went wrong in our sql dataset processing. Contact the admin for more information."
     code = 200 if res == "Success" else 500
     return json_return(code, res)
@@ -262,7 +270,7 @@ def process_dataset_api(ds_name, api_url, json_root, xml_root):
         dataset_preprocessor.preprocess_data(ds_name, create_ds=True, api=api)
         res = "Success"
     except Exception as e:
-        logging.error(f"Error in route: /upload-file/<string:ds_name>/<string:table> - {str(e)}")
+        logging.exception(f"Error in route: /upload-file/<string:ds_name>/<string:table> - {str(e)}")
         res = "Sorry, something went wrong in our api dataset processing. Contact the admin for more information."
     return res
 
@@ -285,11 +293,11 @@ def delete_dataset(ds_name):
         # delete_solr_core(ds_name)  # TODO: Disabled solr until data processing required
 
         # Remove the dataset from SSR
-        if ds_name.startswith("dx") or ds_name.startswith("ds"):
+        if ds_name.startswith(("dx", "ds")):
             ds_name = ds_name[2:]
         res = data_manager.remove_parsed_files(ds_name)
     except Exception as e:
-        logging.error(f"Error in route: /delete-dataset/<string:ds_name> - {str(e)}")
+        logging.exception(f"Error in route: /delete-dataset/<string:ds_name> - {str(e)}")
         res = "Sorry, something went wrong in our dataset deletion. Contact the admin for more information."
     code = 200 if res == "Success" else 500
     return json_return(code, res)
@@ -312,7 +320,7 @@ def delete_datasets():
     try:
         errors = []
         for ds_name in data:
-            if ds_name.startswith("dx") or ds_name.startswith("ds"):
+            if ds_name.startswith(("dx", "ds")):
                 ds_name = ds_name[2:]
             res = data_manager.remove_parsed_files(ds_name)
             if res != "Success":
@@ -321,7 +329,7 @@ def delete_datasets():
         if len(errors) > 0:
             res = f"Sorry, something went wrong in our dataset deletion for {len(errors)} dataset(s). Contact the admin for more information."  # noqa: E501
     except Exception as e:
-        logging.error(f"Error in route: /delete-datasets - {str(e)}")
+        logging.exception(f"Error in route: /delete-datasets - {str(e)}")
         res = "Sorry, something went wrong in our dataset deletion. Contact the admin for more information."
     code = 200 if res == "Success" else 500
     return json_return(code, res)
@@ -336,7 +344,7 @@ def sample_data(ds_name):
     try:
         res = data_manager.load_sample_data(ds_name)
     except Exception as e:
-        logging.error(f"Error in route: /sample-data/<string:ds_name> - {str(e)}")
+        logging.exception(f"Error in route: /sample-data/<string:ds_name> - {str(e)}")
         res = "Sorry, something went wrong in our dataset sampling. Contact the admin for more information."
     code = 200 if not isinstance(res, str) else 500
     return json_return(code, res)
@@ -354,7 +362,7 @@ def get_dataset(ds_name):
     try:
         res = data_manager.load_parsed_data(ds_name, page, page_size)
     except Exception as e:
-        logging.error(f"Error in route: /dataset/<string:ds_name> - {str(e)}")
+        logging.exception(f"Error in route: /dataset/<string:ds_name> - {str(e)}")
         res = "Sorry, something went wrong in our dataset retrieval. Contact the admin for more information."
     return res
 
@@ -371,7 +379,7 @@ def external_sources_index():
     try:
         res = external_sources_manager.external_search_index()
     except Exception as e:
-        logging.error(f"Error in route: /external-sources/index - {str(e)}")
+        logging.exception(f"Error in route: /external-sources/index - {str(e)}")
         res = "Sorry, something went wrong in our external source indexing. Contact the admin for more information."
     code = 200 if res == INDEXING_SUCCESSFUL else 500
     return json_return(code, res)
@@ -386,7 +394,7 @@ def external_source_search():
     try:
         res = external_sources_manager.search_external_sources(query, sources=[], legacy=True)
     except Exception as e:
-        logging.error(f"Error in route: /external-sources/search/<string:query> - {str(e)}")
+        logging.exception(f"Error in route: /external-sources/search/<string:query> - {str(e)}")
         res = "Sorry, something went wrong in our external source search. Contact the admin for more information."
     code = 200 if not isinstance(res, str) else 500
     return json_return(code, res)
@@ -412,7 +420,7 @@ def external_source_search_limited():
             sort_by=sort_by,
         )
     except Exception as e:
-        logging.error(f"Error in route: /external-sources/search-limited/<string:query> - {str(e)}")
+        logging.exception(f"Error in route: /external-sources/search-limited/<string:query> - {str(e)}")
         res = "Sorry, something went wrong in our external source search. Contact the admin for more information."
     code = 200 if not isinstance(res, str) else 500
     return json_return(code, res)
@@ -427,7 +435,7 @@ def external_source_download():
     try:
         res = external_sources_manager.download_external_source(external_source)
     except Exception as e:
-        logging.error(f"Error in route: /external-sources/search/<string:query> - {str(e)}")
+        logging.exception(f"Error in route: /external-sources/search/<string:query> - {str(e)}")
         res = "Sorry, we were unable to download your selected file. Contact the admin for more information."
     code = 200 if res == "Success" else 500
     return json_return(code, res)
@@ -440,7 +448,7 @@ def force_update_who():
     try:
         res = external_sources_manager.external_search_force_reindex("WHO")
     except Exception as e:
-        logging.error(f"Error in route: /external-sources/force-update-who - {str(e)}")
+        logging.exception(f"Error in route: /external-sources/force-update-who - {str(e)}")
         res = "Sorry, something went wrong in our WHO update. Contact the admin for more information."
     code = 200 if res == INDEXING_SUCCESSFUL else 500
     return json_return(code, res)
@@ -453,7 +461,7 @@ def force_update_kaggle():
     try:
         res = external_sources_manager.external_search_force_reindex("Kaggle")
     except Exception as e:
-        logging.error(f"Error in route: /external-sources/force-update-kaggle - {str(e)}")
+        logging.exception(f"Error in route: /external-sources/force-update-kaggle - {str(e)}")
         res = "Sorry, something went wrong in our kaggle update. Contact the admin for more information."
     code = 200 if res == INDEXING_SUCCESSFUL else 500
     return json_return(code, res)
@@ -466,7 +474,7 @@ def force_update_wb():
     try:
         res = external_sources_manager.external_search_force_reindex("WB")
     except Exception as e:
-        logging.error(f"Error in route: /external-sources/force-update-wb - {str(e)}")
+        logging.exception(f"Error in route: /external-sources/force-update-wb - {str(e)}")
         res = "Sorry, something went wrong in our wb update. Contact the admin for more information."
     code = 200 if res == INDEXING_SUCCESSFUL else 500
     return json_return(code, res)
@@ -479,7 +487,7 @@ def force_update_hdx():
     try:
         res = external_sources_manager.external_search_force_reindex("HDX")
     except Exception as e:
-        logging.error(f"Error in route: /external-sources/force-update-hdx - {str(e)}")
+        logging.exception(f"Error in route: /external-sources/force-update-hdx - {str(e)}")
         res = "Sorry, something went wrong in our hdx update. Contact the admin for more information."
     code = 200 if res == INDEXING_SUCCESSFUL else 500
     return json_return(code, res)
@@ -493,7 +501,7 @@ def force_update_tgf():
     try:
         res = external_sources_manager.external_search_force_reindex("TGF")
     except Exception as e:
-        logging.error(f"Error in route: /external-sources/force-update-tgf - {str(e)}")
+        logging.exception(f"Error in route: /external-sources/force-update-tgf - {str(e)}")
         res = "Sorry, something went wrong in our tgf update. Contact the admin for more information."
     code = 200 if res == INDEXING_SUCCESSFUL else 500
     return json_return(code, res)
@@ -506,7 +514,7 @@ def force_update_oecd():
     try:
         res = external_sources_manager.external_search_force_reindex("OECD")
     except Exception as e:
-        logging.error(f"Error in route: /external-sources/force-update-oecd - {str(e)}")
+        logging.exception(f"Error in route: /external-sources/force-update-oecd - {str(e)}")
         res = "Sorry, something went wrong in our oecd update. Contact the admin for more information."
     code = 200 if res == INDEXING_SUCCESSFUL else 500
     return json_return(code, res)
@@ -519,7 +527,7 @@ def force_update_dw():
     try:
         res = external_sources_manager.external_search_force_reindex("DW")
     except Exception as e:
-        logging.error(f"Error in route: /external-sources/force-update-dw - {str(e)}")
+        logging.exception(f"Error in route: /external-sources/force-update-dw - {str(e)}")
         res = "Sorry, something went wrong in our dw update. Contact the admin for more information."
     code = 200 if res == INDEXING_SUCCESSFUL else 500
     return json_return(code, res)
